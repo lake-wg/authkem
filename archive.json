@@ -1,6 +1,6 @@
 {
   "magic": "E!vIA5L86J2I",
-  "timestamp": "2026-11-15T04:15:28.879036+00:00",
+  "timestamp": "2026-12-20T03:10:13.956607+00:00",
   "repo": "lake-wg/authkem",
   "labels": [
     {
@@ -168,6 +168,22 @@
       "createdAt": "2026-09-19T08:24:55Z",
       "updatedAt": "2026-11-13T12:48:03Z",
       "closedAt": "2026-11-13T12:48:03Z",
+      "comments": []
+    },
+    {
+      "number": 10,
+      "id": "I_kwDOTf_4GM8AAAABpsxRzA",
+      "title": "Inconsistencies in key schedule and transcript hash definitions in draft-01 (TH_3, SALT_3e2m, PRK_out, Section 5.4.3)",
+      "url": "https://github.com/lake-wg/authkem/issues/10",
+      "state": "OPEN",
+      "author": "moli-green",
+      "authorAssociation": "NONE",
+      "assignees": [],
+      "labels": [],
+      "body": "hi.\n\nWhile prototyping and formally modeling the 5-message flow of `draft-ietf-lake-authkem-edhoc-01`, I noticed a few internal inconsistencies in the key schedule and transcript hash definitions that prevent interoperable implementation as currently written:\n\n### 1. Conflicting input order for `TH_3` (Section 5.3.2 vs. Section 5.3.3)\n- **Section 5.3.2 (Initiator Composition of Message 3):**\n  `TH_3 = H(ct_R, TH_2, PLAINTEXT_2, CRED_R)` (`ct_R` is first)\n- **Section 5.3.3 (Responder Processing of Message 3, step 5):**\n  `TH_3 = H(TH_2, PLAINTEXT_2, CRED_R, ct_R)` (`ct_R` is last)\n\nBecause the input order differs between Initiator and Responder, they derive different `TH_3` and `K_3`/`IV_3` values, causing Message 3 AEAD decryption to fail. Section 5.4.2 uses `TH_4 = H(TH_3, PLAINTEXT_3, CRED_I, ct_I)` (ciphertext last), so aligning Section 5.3.2 with Section 5.3.3 (`ct_R` last) seems consistent.\n\n### 2. Conflicting context for `SALT_3e2m` (Figure 2 & Section 4.1.2 vs. Figure 3 & Sections 5.2.3 / 5.3.3)\n- **Figure 2** and **Section 4.1.2** state that `SALT_3e2m` uses **`TH_3`**:\n  > `SALT_3e2m and SALT_4e3m are derived using the latest available transcript hash at the time of their computation, which are TH_3 and TH_4, respectively.`\n- **Figure 3** specifies **`TH_2`**:\n  `SALT_3e2m = EDHOC_KDF( PRK_2e, 1, TH_2, hash_length )`\n- Furthermore, in **Section 5.2.3 (step 11)** and **Section 5.3.3 (step 4)**, `PRK_3e2m` (which requires `SALT_3e2m`) is computed *before* `TH_3` is computed (in Section 5.3.2 and Section 5.3.3 step 5, respectively).\n\nClarifying whether `SALT_3e2m` uses `TH_2` (as in Figure 3 and the processing order) or `TH_3` (which would require moving the `TH_3` calculation before `PRK_3e2m` in Sections 5.2.3 and 5.3.3) would resolve this ambiguity.\n\n### 3. Conflicting definition of `PRK_out` (Section 4.1.2 / Figure 3 vs. Section 4.1.3)\n- **Section 4.1.2** and **Figure 3**:\n  `PRK_out = EDHOC_KDF( PRK_4e3m, 7, TH_5, hash_length )`\n- **Section 4.1.3**:\n  `PRK_out = EDHOC_KDF( PRK_4e3m, TH_4, hash_length )` (missing label `7` and using `TH_4` instead of `TH_5`)\n\nUsing `TH_4` instead of `TH_5` would also leave `PLAINTEXT_4` (`MAC_2`, `EAD_4`) unbound from `PRK_out`, and an Initiator/Responder pair following different sections would derive mismatching `PRK_out` keys.\n\n### 4. Missing `TH_4` computation step in Section 5.4.3 (and minor typos)\n- **Section 5.4.3 (Initiator Processing of Message 4)** derives `PRK_4e3m` (step 4, which needs `SALT_4e3m` using `TH_4`) and `K_4`/`IV_4` (step 5, using `TH_4`), but omits the step to compute `TH_4 = H(TH_3, PLAINTEXT_3, CRED_I, ct_I)` after step 1/2.\n- Minor editorial typos noticed in passing:\n  - **Section 5.4.3, step 3:** \"using the Responder static KEM secret key ( sk_I )\" \u2192 should be \"Initiator\".\n  - **Section 5.5.1:** `message_3 = ( CIPHERTEXT_5 : bstr, )` \u2192 should be `message_5_KEM`.\n  - **Section 5.5.3, step 5:** \"The Initiator can now derive application keys\" \u2192 should be \"The Responder\".\n  - **Figure 2:** The plaintext input to `C_5` is labeled `PLAINTEXT_4` instead of `PLAINTEXT_5`.",
+      "createdAt": "2026-12-18T03:04:55Z",
+      "updatedAt": "2026-12-18T03:04:55Z",
+      "closedAt": null,
       "comments": []
     }
   ],
